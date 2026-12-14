@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Человеческий Организм 3D — Интерактивный Атлас Анатомии</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;800&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            overflow: hidden;
+            font-family: 'Montserrat', sans-serif;
+            background: #030812;
+            color: #ffffff;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        /* Верхняя панель */
+        .header {
+            position: fixed;
+            top: 25px;
+            left: 35px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .header h1 {
+            font-size: 2.1rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, #ff4d6d 0%, #00f2fe 55%, #a8edea 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 24px rgba(0, 242, 254, 0.25);
+        }
+
+        .header p {
+            font-size: 0.92rem;
+            color: #a8dadc;
+            margin-top: 5px;
+            font-weight: 300;
+            letter-spacing: 0.4px;
+        }
+
+        /* Панель справа сверху: музыка + подсказки */
+        .top-right-bar {
+            position: fixed;
+            top: 28px;
+            right: 35px;
+            z-index: 15;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .music-btn {
+            background: rgba(8, 22, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 242, 254, 0.45);
+            color: #00f2fe;
+            padding: 10px 18px;
+            border-radius: 25px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 20px rgba(0, 242, 254, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .music-btn:hover {
+            background: rgba(0, 242, 254, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .music-btn.playing {
+            background: rgba(255, 77, 109, 0.22);
+            border-color: rgba(255, 77, 109, 0.6);
+            color: #ffffff;
+            box-shadow: 0 0 22px rgba(255, 77, 109, 0.4);
+        }
+
+        .controls-hint {
+            background: rgba(8, 22, 42, 0.55);
+            backdrop-filter: blur(10px);
+            padding: 10px 18px;
+            border-radius: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            font-size: 0.78rem;
+            color: #90e0ef;
+            display: flex;
+            gap: 15px;
+        }
+
+        .controls-hint span b {
+            color: #00f2fe;
+        }
+
+        /* Индикатор пульса / биометрии справа */
+        .bio-meter {
+            position: fixed;
+            right: 35px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 10;
+            background: rgba(8, 22, 42, 0.62);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 77, 109, 0.35);
+            border-radius: 22px;
+            padding: 20px 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        .heart-pulse-icon {
+            font-size: 1.4rem;
+            animation: heartbeat 0.85s infinite ease-in-out;
+        }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            15% { transform: scale(1.28); }
+            30% { transform: scale(1); }
+            45% { transform: scale(1.18); }
+        }
+
+        .bio-title {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #ff758f;
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+        }
+
+        .bio-value {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #ffffff;
+            text-align: center;
+        }
+
+        .bio-value small {
+            display: block;
+            font-size: 0.65rem;
+            color: #90e0ef;
+            font-weight: 400;
+        }
+
+        /* МОДАЛЬНОЕ ОКНО С ОБЪЯСНЕНИЕМ ОРГАНА (Открывается СНАЧАЛА при клике) */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 8, 20, 0.74);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .info-modal {
+            width: 530px;
+            max-width: 100%;
+            background: linear-gradient(145deg, rgba(12, 28, 54, 0.94), rgba(4, 12, 26, 0.97));
+            border: 1px solid rgba(0, 242, 254, 0.45);
+            border-radius: 28px;
+            padding: 34px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 45px rgba(0, 242, 254, 0.18);
+            transform: scale(0.9) translateY(20px);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+        }
+
+        .modal-overlay.active .info-modal {
+            transform: scale(1) translateY(0);
+        }
+
+        .organ-badge {
+            display: inline-block;
+            padding: 5px 14px;
+            background: rgba(255, 77, 109, 0.18);
+            border: 1px solid rgba(255, 77, 109, 0.5);
+            border-radius: 14px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #ff8fa3;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+        }
+
+        .info-modal h2 {
+            font-size: 1.85rem;
+            font-weight: 800;
+            margin-bottom: 4px;
+            color: #ffffff;
+        }
+
+        .latin-name {
+            font-size: 0.92rem;
+            font-style: italic;
+            color: #00f2fe;
+            margin-bottom: 18px;
+        }
+
+        .info-modal p {
+            font-size: 0.97rem;
+            line-height: 1.65;
+            color: #e0fbfc;
+            font-weight: 300;
+            margin-bottom: 22px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            background: rgba(0, 242, 254, 0.06);
+            border: 1px solid rgba(0, 242, 254, 0.2);
+            border-radius: 18px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-item span {
+            display: block;
+            font-size: 0.72rem;
+            color: #4facfe;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 3px;
+        }
+
+        .stat-item strong {
+            font-size: 0.95rem;
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        .watch-3d-btn {
+            width: 100%;
+            padding: 15px 24px;
+            border: none;
+            border-radius: 18px;
+            background: linear-gradient(90deg, #ff4d6d 0%, #00f2fe 100%);
+            color: #020b18;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(0, 242, 254, 0.35);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .watch-3d-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 32px rgba(255, 77, 109, 0.5);
+        }
+
+        /* Плашка режима 3D-осмотра органа после закрытия карточки */
+        .watching-banner {
+            position: fixed;
+            bottom: 96px;
+            left: 50%;
+            transform: translateX(-50%) translateY(30px);
+            z-index: 20;
+            background: rgba(8, 24, 48, 0.85);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(0, 242, 254, 0.45);
+            border-radius: 40px;
+            padding: 10px 22px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.4s ease;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+        }
+
+        .watching-banner.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .watching-banner span {
+            font-size: 0.88rem;
+            color: #caf0f8;
+        }
+
+        .watching-banner b {
+            color: #00f2fe;
+        }
+
+        .reopen-info-btn {
+            background: rgba(0, 242, 254, 0.2);
+            border: 1px solid rgba(0, 242, 254, 0.5);
+            color: #ffffff;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.25s;
+        }
+
+        .reopen-info-btn:hover {
+            background: rgba(0, 242, 254, 0.38);
+        }
+
+        /* Нижняя панель органов */
+        .dock {
+            position: fixed;
+            bottom: 26px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 15;
+            display: flex;
+            gap: 8px;
+            background: rgba(8, 22, 42, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            padding: 10px 16px;
+            border-radius: 50px;
+            border: 1px solid rgba(0, 242, 254, 0.28);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            max-width: 95vw;
+            overflow-x: auto;
+        }
+
+        .dock-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: #caf0f8;
+            padding: 8px 14px;
+            border-radius: 30px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .dock-btn:hover, .dock-btn.active {
+            background: rgba(0, 242, 254, 0.22);
+            border-color: rgba(0, 242, 254, 0.55);
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.3);
+        }
+
+        /* Тултип при наведении на 3D орган */
+        #hover-tooltip {
+            position: fixed;
+            pointer-events: none;
+            z-index: 30;
+            background: linear-gradient(90deg, #ff4d6d, #00f2fe);
+            color: #020b18;
+            font-weight: 800;
+            font-size: 0.8rem;
+            padding: 6px 15px;
+            border-radius: 20px;
+            transform: translate(-50%, -150%);
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            box-shadow: 0 4px 18px rgba(0, 242, 254, 0.5);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 { font-size: 1.35rem; }
+            .controls-hint { display: none; }
+            .top-right-bar { top: 20px; right: 20px; }
+            .bio-meter { display: none; }
+            .watching-banner {
+                bottom: 84px;
+                width: max-content;
+                max-width: 92vw;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+    <div id="hover-tooltip">Нажмите, чтобы изучить орган</div>
+
+    <div class="header">
+        <h1>Организм Человека 3D</h1>
+        <p>Нажмите на любой орган внутри тела, чтобы прочитать о нём и рассмотреть в 3D</p>
+    </div>
+
+    <div class="top-right-bar">
+        <button class="music-btn" id="music-toggle" onclick="toggleMusic()">
+            <span id="music-icon">🔇</span>
+            <span id="music-label">Включить музыку и пульс</span>
+        </button>
+        <div class="controls-hint">
+            <span><b>ЛКМ:</b> Вращение 360°</span>
+            <span><b>Колёсико:</b> Приближение</span>
+        </div>
+    </div>
+
+    <div class="bio-meter">
+        <div class="heart-pulse-icon">❤️</div>
+        <div class="bio-title">Пульс</div>
+        <div class="bio-value">72<small>уд/мин</small></div>
+    </div>
+
+    <!-- Модальное окно: открывается СНАЧАЛА при выборе органа -->
+    <div class="modal-overlay" id="modal-overlay">
+        <div class="info-modal">
+            <div class="organ-badge" id="card-system">Нервная система</div>
+            <h2 id="card-title">Головной мозг</h2>
+            <div class="latin-name" id="card-latin">Encephalon</div>
+            <p id="card-desc">Описание органа.</p>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span>Средний вес</span>
+                    <strong id="card-weight">1.3 – 1.4 кг</strong>
+                </div>
+                <div class="stat-item">
+                    <span>Главная функция</span>
+                    <strong id="card-func">Управление организмом</strong>
+                </div>
+            </div>
+            <button class="watch-3d-btn" onclick="startWatchingOrgan()">
+                <span>🔬 Рассмотреть орган в 3D вблизи</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Плашка 3D-наблюдения после выхода из карточки -->
+    <div class="watching-banner" id="watching-banner">
+        <span>Осматриваем: <b id="watching-name">Сердце</b></span>
+        <button class="reopen-info-btn" onclick="reopenModal()">📖 Прочитать снова</button>
+    </div>
+
+    <div class="dock">
+        <button class="dock-btn active" onclick="resetCamera()">🧍 Весь организм</button>
+        <button class="dock-btn" onclick="selectOrgan('brain')">🧠 Мозг</button>
+        <button class="dock-btn" onclick="selectOrgan('heart')">❤️ Сердце</button>
+        <button class="dock-btn" onclick="selectOrgan('lungs')">🫁 Лёгкие</button>
+        <button class="dock-btn" onclick="selectOrgan('liver')">🟤 Печень</button>
+        <button class="dock-btn" onclick="selectOrgan('stomach')">🟠 Желудок</button>
+        <button class="dock-btn" onclick="selectOrgan('kidneys')">🫘 Почки</button>
+        <button class="dock-btn" onclick="selectOrgan('intestines')">🌀 Кишечник</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // ==========================================
+        // АТМОСФЕРНАЯ НАУЧНО-МЕДИЦИНСКАЯ МУЗЫКА + МЯГКИЙ ПУЛЬС (Web Audio API)
+        // ==========================================
+        let audioCtx = null;
+        let isMusicPlaying = false;
+        let musicInterval = null;
+        let pulseInterval = null;
+        let masterGain = null;
+
+        function playSoundEffectClick() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+            g.gain.setValueAtTime(0.08, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.15);
+        }
+
+        function initBioAudio() {
+            if (audioCtx) return;
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+
+            masterGain = audioCtx.createGain();
+            masterGain.gain.setValueAtTime(0.01, audioCtx.currentTime);
+            masterGain.gain.exponentialRampToValueAtTime(0.28, audioCtx.currentTime + 2.0);
+            masterGain.connect(audioCtx.destination);
+
+            // Мягкий тихий стук сердца (72 уд/мин -> каждые 833 мс)
+            function playHeartbeatSound() {
+                if (!isMusicPlaying || !audioCtx) return;
+                const now = audioCtx.currentTime;
+
+                [0, 0.18].forEach((offset, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(idx === 0 ? 68 : 54, now + offset);
+                    osc.frequency.exponentialRampToValueAtTime(32, now + offset + 0.14);
+
+                    gain.gain.setValueAtTime(0.001, now + offset);
+                    gain.gain.exponentialRampToValueAtTime(idx === 0 ? 0.16 : 0.11, now + offset + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
+
+                    osc.connect(gain);
+                    gain.connect(masterGain);
+                    osc.start(now + offset);
+                    osc.stop(now + offset + 0.18);
+                });
+            }
+
+            // Космически-научный эмбиент
+            const notes = [220.00, 261.63, 329.63, 392.00, 493.88, 523.25, 659.25];
+            let step = 0;
+
+            function playAmbientChord() {
+                if (!isMusicPlaying || !audioCtx) return;
+                const now = audioCtx.currentTime;
+                const freq = notes[step % notes.length];
+
+                const osc = audioCtx.createOscillator();
+                const filter = audioCtx.createBiquadFilter();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(700, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(0.13, now + 1.4);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 5.2);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(masterGain);
+
+                osc.start(now);
+                osc.stop(now + 5.4);
+
+                if (step % 3 === 0) {
+                    const pad = audioCtx.createOscillator();
+                    const padGain = audioCtx.createGain();
+                    pad.type = 'triangle';
+                    pad.frequency.setValueAtTime(freq / 2, now);
+                    padGain.gain.setValueAtTime(0.001, now);
+                    padGain.gain.exponentialRampToValueAtTime(0.08, now + 1.8);
+                    padGain.gain.exponentialRampToValueAtTime(0.001, now + 6.0);
+                    pad.connect(padGain);
+                    padGain.connect(masterGain);
+                    pad.start(now);
+                    pad.stop(now + 6.2);
+                }
+
+                step++;
+            }
+
+            playHeartbeatSound();
+            playAmbientChord();
+            pulseInterval = setInterval(playHeartbeatSound, 850);
+            musicInterval = setInterval(playAmbientChord, 2800);
+        }
+
+        function toggleMusic() {
+            const btn = document.getElementById('music-toggle');
+            const icon = document.getElementById('music-icon');
+            const label = document.getElementById('music-label');
+
+            if (!isMusicPlaying) {
+                if (!audioCtx) {
+                    initBioAudio();
+                } else if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                if (masterGain) {
+                    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+                    masterGain.gain.setValueAtTime(Math.max(0.01, masterGain.gain.value), audioCtx.currentTime);
+                    masterGain.gain.exponentialRampToValueAtTime(0.28, audioCtx.currentTime + 1.2);
+                }
+                isMusicPlaying = true;
+                btn.classList.add('playing');
+                icon.textContent = '💓';
+                label.textContent = 'Звук и пульс включены';
+            } else {
+                isMusicPlaying = false;
+                if (masterGain && audioCtx) {
+                    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+                    masterGain.gain.setValueAtTime(masterGain.gain.value, audioCtx.currentTime);
+                    masterGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.7);
+                }
+                btn.classList.remove('playing');
+                icon.textContent = '🔇';
+                label.textContent = 'Включить музыку и пульс';
+            }
+        }
+
+        let firstInteractionDone = false;
+        function handleFirstInteraction() {
+            if (!firstInteractionDone) {
+                firstInteractionDone = true;
+                toggleMusic();
+            }
+        }
+
+        // ==========================================
+        // БАЗА ЗНАНИЙ ОБ ОРГАНАХ ЧЕЛОВЕКА
+        // ==========================================
+        const ORGANS_DATA = {
+            brain: {
+                title: "Головной мозг",
+                latin: "Encephalon",
+                system: "Центральная нервная система",
+                desc: "Главный командный центр человека, расположенный внутри черепной коробки. Содержит около 86 миллиардов нейронов, которые передают электрические импульсы со скоростью до 400 км/ч, управляя мыслями, памятью, эмоциями и каждым движением тела.",
+                weight: "1.3 – 1.4 кг",
+                func: "Координация, мышление и память",
+                viewDistance: 4.5
+            },
+            heart: {
+                title: "Сердце",
+                latin: "Cor",
+                system: "Сердечно-сосудистая система",
+                desc: "Неутомимый мышечный насос, расположенный в грудной клетке чуть левее центра между лёгкими. За сутки сердце сокращается более 100 000 раз и перекачивает около 7 000 литров крови, доставляя кислород и питательные вещества к каждой клетке.",
+                weight: "250 – 350 граммов",
+                func: "Перекачивание крови по сосудам",
+                viewDistance: 4.2
+            },
+            lungs: {
+                title: "Лёгкие (правое и левое)",
+                latin: "Pulmones",
+                system: "Дыхательная система",
+                desc: "Парный орган дыхания, занимающий почти всю грудную полость. Внутри лёгких находятся сотни миллионов микроскопических пузырьков — альвеол. Если развернуть их общую поверхность, она покроет целый теннисный корт!",
+                weight: "1.0 – 1.2 кг (оба)",
+                func: "Газообмен: насыщение крови O₂",
+                viewDistance: 5.5
+            },
+            liver: {
+                title: "Печень",
+                latin: "Hepar",
+                system: "Пищеварительная система",
+                desc: "Самая крупная железа и главная биохимическая лаборатория организма, расположенная в правом подреберье под диафрагмой. Печень очищает кровь от токсинов, вырабатывает желчь для пищеварения и способна полностью восстанавливаться даже при потере 70% ткани.",
+                weight: "1.4 – 1.6 кг",
+                func: "Очистка крови и обмен веществ",
+                viewDistance: 4.8
+            },
+            stomach: {
+                title: "Желудок",
+                latin: "Gaster",
+                system: "Пищеварительная система",
+                desc: "Полый мышечный орган в верхней левой части брюшной полости, куда пища попадает по пищеводу. Желудочный сок содержит соляную кислоту, способную расщеплять белки и уничтожать бактерии, а специальная слизь защищает стенки самого желудка.",
+                weight: "Объём до 1.5 – 2 литров",
+                func: "Расщепление и переваривание пищи",
+                viewDistance: 4.5
+            },
+            kidneys: {
+                title: "Почки (правая и левая)",
+                latin: "Renes",
+                system: "Мочевыделительная система",
+                desc: "Парный бобовидный орган, расположенный у задней стенки брюшной полости по бокам от позвоночника. Каждые 5 минут через почки проходит вся кровь организма — за сутки они фильтруют около 180 литров жидкости и поддерживают водно-солевой баланс.",
+                weight: "120 – 150 г каждая",
+                func: "Фильтрация крови и вывод шлаков",
+                viewDistance: 4.8
+            },
+            intestines: {
+                title: "Тонкий и толстый кишечник",
+                latin: "Intestinum",
+                system: "Пищеварительная и иммунная системы",
+                desc: "Самый длинный отдел пищеварительного тракта, компактно уложенный в брюшной полости. Здесь завершается переваривание пищи, всасываются все витамины и вода, а также обитает триллион полезных бактерий, формирующих до 70% нашего иммунитета.",
+                weight: "Длина около 7 – 8 метров",
+                func: "Всасывание питательных веществ",
+                viewDistance: 5.6
+            }
+        };
+
+        // ==========================================
+        // 3D СЦЕНА ЧЕЛОВЕЧЕСКОГО ТЕЛА (Three.js)
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x040b18);
+        scene.fog = new THREE.FogExp2(0x040b18, 0.018);
+
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(0, 1.5, 22);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxDistance = 42;
+        controls.minDistance = 2.8;
+        controls.target.set(0, 0.5, 0);
+
+        // Освещение лабораторного 3D-сканера
+        const ambientLight = new THREE.HemisphereLight(0x8ecae6, 0x0a1128, 1.2);
+        scene.add(ambientLight);
+
+        const frontLight = new THREE.DirectionalLight(0xffffff, 1.6);
+        frontLight.position.set(8, 14, 15);
+        scene.add(frontLight);
+
+        const rimLight = new THREE.DirectionalLight(0x00f2fe, 1.3);
+        rimLight.position.set(-10, 8, -12);
+        scene.add(rimLight);
+
+        const innerGlowLight = new THREE.PointLight(0xff4d6d, 1.4, 15);
+        innerGlowLight.position.set(0, 2.2, 1.2);
+        scene.add(innerGlowLight);
+
+        // Голографическая платформа-сканер под ногами
+        const platformGroup = new THREE.Group();
+        platformGroup.position.y = -8.6;
+
+        const ring1 = new THREE.Mesh(
+            new THREE.RingGeometry(3.6, 3.85, 64),
+            new THREE.MeshBasicMaterial({ color: 0x00f2fe, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+        );
+        ring1.rotation.x = -Math.PI / 2;
+        platformGroup.add(ring1);
+
+        const ring2 = new THREE.Mesh(
+            new THREE.RingGeometry(4.6, 4.7, 64),
+            new THREE.MeshBasicMaterial({ color: 0xff4d6d, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+        );
+        ring2.rotation.x = -Math.PI / 2;
+        platformGroup.add(ring2);
+
+        const gridHelper = new THREE.GridHelper(36, 36, 0x00f2fe, 0x0b2545);
+        gridHelper.position.y = -0.05;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.25;
+        platformGroup.add(gridHelper);
+
+        scene.add(platformGroup);
+
+        // ==========================================
+        // ПОЛУПРОЗРАЧНЫЙ 3D СИЛУЭТ ТЕЛА ЧЕЛОВЕКА
+        // ==========================================
+        const bodyGroup = new THREE.Group();
+
+        const glassBodyMat = new THREE.MeshPhysicalMaterial({
+            color: 0x64dfdf,
+            transparent: true,
+            opacity: 0.16,
+            roughness: 0.15,
+            metalness: 0.05,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+
+        const wireBodyMat = new THREE.MeshBasicMaterial({
+            color: 0x00f2fe,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.06
+        });
+
+        function addBodyPart(geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+            const mesh = new THREE.Mesh(geo, glassBodyMat);
+            mesh.position.set(x, y, z);
+            mesh.rotation.set(rx, ry, rz);
+            mesh.scale.set(sx, sy, sz);
+            bodyGroup.add(mesh);
+
+            const wire = new THREE.Mesh(geo, wireBodyMat);
+            wire.position.copy(mesh.position);
+            wire.rotation.copy(mesh.rotation);
+            wire.scale.copy(mesh.scale);
+            bodyGroup.add(wire);
+        }
+
+        // Голова и шея
+        addBodyPart(new THREE.SphereGeometry(1.35, 28, 28), 0, 6.6, 0, 0, 0, 0, 0.92, 1.15, 1.02);
+        addBodyPart(new THREE.CylinderGeometry(0.55, 0.68, 1.2, 20), 0, 5.0, 0);
+
+        // Торс (грудная клетка + живот + таз)
+        addBodyPart(new THREE.CylinderGeometry(2.15, 1.75, 4.2, 28), 0, 2.5, 0, 0, 0, 0, 1.0, 1.0, 0.65);
+        addBodyPart(new THREE.CylinderGeometry(1.75, 1.85, 3.4, 28), 0, -1.2, 0, 0, 0, 0, 0.98, 1.0, 0.64);
+
+        // Плечи и руки
+        [-2.45, 2.45].forEach((side, idx) => {
+            const sign = idx === 0 ? -1 : 1;
+            addBodyPart(new THREE.SphereGeometry(0.68, 18, 18), side, 4.1, 0);
+            addBodyPart(new THREE.CylinderGeometry(0.52, 0.42, 3.1, 18), side + sign * 0.35, 2.3, 0, 0, 0, -sign * 0.16);
+            addBodyPart(new THREE.CylinderGeometry(0.4, 0.3, 3.0, 18), side + sign * 0.7, -0.5, 0.15, -0.1, 0, -sign * 0.08);
+        });
+
+        // Ноги
+        [-1.0, 1.0].forEach((side) => {
+            addBodyPart(new THREE.CylinderGeometry(0.75, 0.55, 4.2, 20), side, -4.7, 0);
+            addBodyPart(new THREE.CylinderGeometry(0.52, 0.38, 3.8, 20), side, -8.5, 0);
+        });
+
+        // Полупрозрачные рёбра грудной клетки для реалистичности
+        const ribMat = new THREE.MeshBasicMaterial({ color: 0x90e0ef, transparent: true, opacity: 0.16 });
+        for (let r = 0; r < 6; r++) {
+            const yPos = 3.6 - r * 0.42;
+            const scaleW = 1.65 + Math.sin((r / 5) * Math.PI) * 0.35;
+            const ribGeo = new THREE.TorusGeometry(scaleW, 0.045, 8, 32, Math.PI * 1.45);
+            const rib = new THREE.Mesh(ribGeo, ribMat);
+            rib.position.set(0, yPos, 0.05);
+            rib.rotation.set(Math.PI / 2, 0, -Math.PI * 0.22);
+            rib.scale.set(1, 0.62, 1);
+            bodyGroup.add(rib);
+        }
+
+        // Позвоночник сзади
+        for (let v = 0; v < 18; v++) {
+            const vert = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.28, 12), ribMat);
+            vert.position.set(0, 4.6 - v * 0.42, -0.85);
+            bodyGroup.add(vert);
+        }
+
+        scene.add(bodyGroup);
+
+        // ==========================================
+        // ИНТЕРАКТИВНЫЕ 3D ОРГАНЫ ВНУТРИ ТЕЛА
+        // ==========================================
+        const interactiveObjects = [];
+        const organTargets = {};
+        const organMeshes = {};
+
+        function registerOrgan(group, id, name) {
+            group.userData = { id, name };
+            group.traverse(child => {
+                if (child.isMesh) {
+                    child.userData = { id, name };
+                    interactiveObjects.push(child);
+                }
+            });
+            scene.add(group);
+            organTargets[id] = group;
+            organMeshes[id] = group;
+        }
+
+        // 1. ГОЛОВНОЙ МОЗГ (y = 6.75)
+        function createBrain() {
+            const brainGroup = new THREE.Group();
+            brainGroup.position.set(0, 6.75, 0.05);
+
+            const brainMat = new THREE.MeshStandardMaterial({
+                color: 0xff8fa3,
+                emissive: 0x590d22,
+                emissiveIntensity: 0.35,
+                roughness: 0.45,
+                metalness: 0.1
+            });
+
+            // Левое и правое полушария с извилинами
+            const hemiGeo = new THREE.SphereGeometry(0.88, 24, 24);
+            hemiGeo.scale(0.62, 0.85, 1.12);
+
+            const leftHemi = new THREE.Mesh(hemiGeo, brainMat);
+            leftHemi.position.set(0.36, 0.08, 0);
+            brainGroup.add(leftHemi);
+
+            const rightHemi = new THREE.Mesh(hemiGeo, brainMat);
+            rightHemi.position.set(-0.36, 0.08, 0);
+            brainGroup.add(rightHemi);
+
+            // Мозжечок
+            const cerebGeo = new THREE.SphereGeometry(0.45, 16, 16);
+            cerebGeo.scale(1.2, 0.65, 0.8);
+            const cerebellum = new THREE.Mesh(cerebGeo, brainMat);
+            cerebellum.position.set(0, -0.45, -0.42);
+            brainGroup.add(cerebellum);
+
+            registerOrgan(brainGroup, 'brain', 'Головной мозг');
+            return brainGroup;
+        }
+
+        // 2. СЕРДЦЕ (y = 2.65, x = 0.25 в анатомической проекции чуть левее центра)
+        function createHeart() {
+            const heartGroup = new THREE.Group();
+            heartGroup.position.set(0.28, 2.65, 0.28);
+
+            const heartMat = new THREE.MeshStandardMaterial({
+                color: 0xe63946,
+                emissive: 0x9b2226,
+                emissiveIntensity: 0.5,
+                roughness: 0.28,
+                metalness: 0.15
+            });
+
+            // Основной конус сердца
+            const mainGeo = new THREE.SphereGeometry(0.56, 24, 24);
+            mainGeo.scale(0.88, 1.25, 0.85);
+            const mainBody = new THREE.Mesh(mainGeo, heartMat);
+            mainBody.rotation.z = 0.28;
+            heartGroup.add(mainBody);
+
+            // Аорта и сосуды сверху
+            const aortaMat = new THREE.MeshStandardMaterial({ color: 0xff4d6d, roughness: 0.3 });
+            const aortaGeo = new THREE.TorusGeometry(0.26, 0.09, 10, 20, Math.PI);
+            const aorta = new THREE.Mesh(aortaGeo, aortaMat);
+            aorta.position.set(-0.05, 0.58, 0);
+            heartGroup.add(aorta);
+
+            registerOrgan(heartGroup, 'heart', 'Сердце');
+            return heartGroup;
+        }
+
+        // 3. ЛЁГКИЕ (y = 2.75, охватывают сердце по бокам)
+        function createLungs() {
+            const lungsGroup = new THREE.Group();
+            lungsGroup.position.set(0, 2.75, 0.02);
+
+            const lungMat = new THREE.MeshStandardMaterial({
+                color: 0xffb3c1,
+                emissive: 0x800f2f,
+                emissiveIntensity: 0.22,
+                roughness: 0.42,
+                transparent: true,
+                opacity: 0.92
+            });
+
+            // Правое и левое лёгкое
+            const leftLungGeo = new THREE.SphereGeometry(0.85, 22, 22);
+            leftLungGeo.scale(0.78, 1.65, 0.72);
+            const leftLung = new THREE.Mesh(leftLungGeo, lungMat);
+            leftLung.position.set(0.95, 0, 0);
+            leftLung.rotation.z = -0.08;
+            lungsGroup.add(leftLung);
+
+            const rightLungGeo = new THREE.SphereGeometry(0.88, 22, 22);
+            rightLungGeo.scale(0.82, 1.72, 0.74);
+            const rightLung = new THREE.Mesh(rightLungGeo, lungMat);
+            rightLung.position.set(-0.95, 0.05, 0);
+            rightLung.rotation.z = 0.08;
+            lungsGroup.add(rightLung);
+
+            // Трахея
+            const tracheaMat = new THREE.MeshStandardMaterial({ color: 0xa8dadc, roughness: 0.4 });
+            const trachea = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.6, 14), tracheaMat);
+            trachea.position.set(0, 1.35, -0.05);
+            lungsGroup.add(trachea);
+
+            registerOrgan(lungsGroup, 'lungs', 'Лёгкие');
+            return { group: lungsGroup, leftLung, rightLung };
+        }
+
+        // 4. ПЕЧЕНЬ (y = 0.95, справа под диафрагмой -> x = -0.68)
+        function createLiver() {
+            const liverGroup = new THREE.Group();
+            liverGroup.position.set(-0.62, 0.95, 0.2);
+
+            const liverMat = new THREE.MeshStandardMaterial({
+                color: 0x8c2f39,
+                emissive: 0x461220,
+                emissiveIntensity: 0.35,
+                roughness: 0.3
+            });
+
+            const liverGeo = new THREE.SphereGeometry(0.85, 22, 22);
+            liverGeo.scale(1.25, 0.65, 0.72);
+            const liverMesh = new THREE.Mesh(liverGeo, liverMat);
+            liverMesh.rotation.z = 0.24;
+            liverGroup.add(liverMesh);
+
+            registerOrgan(liverGroup, 'liver', 'Печень');
+            return liverGroup;
+        }
+
+        // 5. ЖЕЛУДОК (y = 0.85, слева под сердцем -> x = 0.68)
+        function createStomach() {
+            const stomachGroup = new THREE.Group();
+            stomachGroup.position.set(0.68, 0.82, 0.18);
+
+            const stomachMat = new THREE.MeshStandardMaterial({
+                color: 0xf4a261,
+                emissive: 0x9c4221,
+                emissiveIntensity: 0.3,
+                roughness: 0.38
+            });
+
+            const stomachGeo = new THREE.SphereGeometry(0.65, 22, 22);
+            stomachGeo.scale(0.85, 1.25, 0.72);
+            const stomachMesh = new THREE.Mesh(stomachGeo, stomachMat);
+            stomachMesh.rotation.z = -0.45;
+            stomachGroup.add(stomachMesh);
+
+            registerOrgan(stomachGroup, 'stomach', 'Желудок');
+            return stomachGroup;
+        }
+
+        // 6. ПОЧКИ (y = 0.1, сзади по бокам от позвоночника)
+        function createKidneys() {
+            const kidneysGroup = new THREE.Group();
+            kidneysGroup.position.set(0, 0.15, -0.35);
+
+            const kidneyMat = new THREE.MeshStandardMaterial({
+                color: 0x9e2a2b,
+                emissive: 0x540b0e,
+                emissiveIntensity: 0.35,
+                roughness: 0.32
+            });
+
+            const kGeo = new THREE.SphereGeometry(0.36, 18, 18);
+            kGeo.scale(0.65, 1.25, 0.58);
+
+            const leftK = new THREE.Mesh(kGeo, kidneyMat);
+            leftK.position.set(0.72, 0.1, 0);
+            leftK.rotation.z = -0.15;
+            kidneysGroup.add(leftK);
+
+            const rightK = new THREE.Mesh(kGeo, kidneyMat);
+            rightK.position.set(-0.72, -0.05, 0);
+            rightK.rotation.z = 0.15;
+            kidneysGroup.add(rightK);
+
+            registerOrgan(kidneysGroup, 'kidneys', 'Почки');
+            return kidneysGroup;
+        }
+
+        // 7. КИШЕЧНИК (y = -1.25, нижняя часть брюшной полости)
+        function createIntestines() {
+            const intGroup = new THREE.Group();
+            intGroup.position.set(0, -1.25, 0.14);
+
+            const smallMat = new THREE.MeshStandardMaterial({
+                color: 0xffccd5,
+                emissive: 0x800f2f,
+                emissiveIntensity: 0.2,
+                roughness: 0.45
+            });
+
+            const largeMat = new THREE.MeshStandardMaterial({
+                color: 0xe5989b,
+                emissive: 0x6d2e46,
+                emissiveIntensity: 0.25,
+                roughness: 0.42
+            });
+
+            // Ободочная (толстая) кишка рамкой
+            const frameGeo = new THREE.TorusGeometry(0.95, 0.22, 12, 28, Math.PI * 1.65);
+            const frame = new THREE.Mesh(frameGeo, largeMat);
+            frame.rotation.z = -Math.PI * 0.32;
+            frame.scale.set(1.05, 1.15, 0.65);
+            intGroup.add(frame);
+
+            // Петли тонкого кишечника в центре
+            for (let i = 0; i < 5; i++) {
+                const loopGeo = new THREE.TorusGeometry(0.55 - i * 0.04, 0.14, 10, 22);
+                const loop = new THREE.Mesh(loopGeo, smallMat);
+                loop.position.set(Math.sin(i * 1.5) * 0.18, (i - 2) * 0.24, 0.05);
+                loop.rotation.x = Math.PI / 2.3;
+                loop.scale.set(1.1, 0.65, 1);
+                intGroup.add(loop);
+            }
+
+            registerOrgan(intGroup, 'intestines', 'Кишечник');
+            return intGroup;
+        }
+
+        // Светящиеся био-частицы вокруг тела (энергия / клетки)
+        const particleCount = 260;
+        const pGeo = new THREE.BufferGeometry();
+        const pPos = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            pPos[i * 3] = (Math.random() - 0.5) * 26;
+            pPos[i * 3 + 1] = -8 + Math.random() * 20;
+            pPos[i * 3 + 2] = (Math.random() - 0.5) * 26;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        const bioParticles = new THREE.Points(
+            pGeo,
+            new THREE.PointsMaterial({ color: 0x00f2fe, size: 0.14, transparent: true, opacity: 0.55 })
+        );
+        scene.add(bioParticles);
+
+        // Создаём все 7 органов
+        const brainObj = createBrain();
+        const heartObj = createHeart();
+        const lungsObj = createLungs();
+        const liverObj = createLiver();
+        const stomachObj = createStomach();
+        const kidneysObj = createKidneys();
+        const intestinesObj = createIntestines();
+
+        // ==========================================
+        // ЛОГИКА: СНАЧАЛА ЧИТАЕШЬ -> ПОТОМ СМОТРИШЬ ОРГАН В 3D
+        // ==========================================
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const tooltip = document.getElementById('hover-tooltip');
+
+        let selectedOrganId = null;
+        let isWatching3D = false;
+        let cameraZoomTransition = false;
+
+        // Подсветка выбранного органа
+        function highlightOrgan(activeId) {
+            Object.keys(organMeshes).forEach(id => {
+                const group = organMeshes[id];
+                group.traverse(child => {
+                    if (child.isMesh && child.material && child.material.emissiveIntensity !== undefined) {
+                        if (!activeId) {
+                            child.material.emissiveIntensity = 0.35;
+                        } else if (id === activeId) {
+                            child.material.emissiveIntensity = 0.85;
+                        } else {
+                            child.material.emissiveIntensity = 0.12;
+                        }
+                    }
+                });
+            });
+        }
+
+        window.addEventListener('mousemove', (event) => {
+            if (document.getElementById('modal-overlay').classList.contains('active')) {
+                tooltip.style.opacity = '0';
+                return;
+            }
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactiveObjects);
+
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                document.body.style.cursor = 'pointer';
+                tooltip.style.opacity = '1';
+                tooltip.style.left = event.clientX + 'px';
+                tooltip.style.top = event.clientY + 'px';
+                tooltip.textContent = `📖 ${hit.userData.name} — нажми для изучения`;
+            } else {
+                document.body.style.cursor = 'grab';
+                tooltip.style.opacity = '0';
+            }
+        });
+
+        window.addEventListener('click', (event) => {
+            handleFirstInteraction();
+
+            if (event.target.closest('.dock') || event.target.closest('.modal-overlay') || event.target.closest('.top-right-bar') || event.target.closest('.watching-banner')) {
+                return;
+            }
+
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactiveObjects);
+
+            if (intersects.length > 0) {
+                const id = intersects[0].object.userData.id;
+                if (id) selectOrgan(id);
+            }
+        });
+
+        // ШАГ 1: Нажали на орган -> СНАЧАЛА открываем объяснение
+        function selectOrgan(id) {
+            handleFirstInteraction();
+            playSoundEffectClick();
+
+            const data = ORGANS_DATA[id];
+            if (!data) return;
+
+            selectedOrganId = id;
+            isWatching3D = false;
+            cameraZoomTransition = false;
+
+            highlightOrgan(id);
+            document.getElementById('watching-banner').classList.remove('active');
+
+            document.getElementById('card-system').textContent = data.system;
+            document.getElementById('card-title').textContent = data.title;
+            document.getElementById('card-latin').textContent = data.latin;
+            document.getElementById('card-desc').textContent = data.desc;
+            document.getElementById('card-weight').textContent = data.weight;
+            document.getElementById('card-func').textContent = data.func;
+
+            document.getElementById('modal-overlay').classList.add('active');
+
+            document.querySelectorAll('.dock-btn').forEach(btn => btn.classList.remove('active'));
+            const activeBtn = Array.from(document.querySelectorAll('.dock-btn')).find(b => b.getAttribute('onclick').includes(id));
+            if (activeBtn) activeBtn.classList.add('active');
+        }
+
+        // ШАГ 2: Выходим из объяснения -> Камера плавно подлетает прямо к органу в 3D!
+        function startWatchingOrgan() {
+            playSoundEffectClick();
+            document.getElementById('modal-overlay').classList.remove('active');
+            if (!selectedOrganId) return;
+
+            isWatching3D = true;
+            cameraZoomTransition = true;
+
+            const data = ORGANS_DATA[selectedOrganId];
+            document.getElementById('watching-name').textContent = data.title;
+            document.getElementById('watching-banner').classList.add('active');
+        }
+
+        function reopenModal() {
+            if (selectedOrganId) {
+                playSoundEffectClick();
+                document.getElementById('watching-banner').classList.remove('active');
+                document.getElementById('modal-overlay').classList.add('active');
+            }
+        }
+
+        function resetCamera() {
+            handleFirstInteraction();
+            playSoundEffectClick();
+            selectedOrganId = null;
+            isWatching3D = false;
+            cameraZoomTransition = false;
+            highlightOrgan(null);
+
+            document.getElementById('modal-overlay').classList.remove('active');
+            document.getElementById('watching-banner').classList.remove('active');
+
+            controls.target.set(0, 0.5, 0);
+            camera.position.set(0, 1.5, 22);
+
+            document.querySelectorAll('.dock-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector('.dock-btn').classList.add('active');
+        }
+
+        controls.addEventListener('start', () => {
+            cameraZoomTransition = false;
+        });
+
+        // ==========================================
+        // АНИМАЦИЯ ЖИВОГО ОРГАНИЗМА В 3D
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            // 1. Биение сердца (72 уд/мин)
+            const beat = Math.pow(Math.sin(t * 3.7), 8);
+            const heartScale = 1 + beat * 0.14;
+            heartObj.scale.set(heartScale, heartScale, heartScale);
+
+            // 2. Дыхание лёгких (вдох-выдох)
+            const breath = 1 + Math.sin(t * 1.4) * 0.065;
+            lungsObj.leftLung.scale.set(0.78 * breath, 1.65, 0.72 * breath);
+            lungsObj.rightLung.scale.set(0.82 * breath, 1.72, 0.74 * breath);
+
+            // 3. Лёгкое свечение мозга (нейронная активность)
+            brainObj.children.forEach(c => {
+                if (c.material) {
+                    c.material.emissiveIntensity = (selectedOrganId === 'brain' ? 0.75 : 0.32) + Math.sin(t * 3) * 0.08;
+                }
+            });
+
+            // 4. Вращение голографических колец под ногами
+            ring1.rotation.z = t * 0.25;
+            ring2.rotation.z = -t * 0.18;
+
+            // 5. Плавное движение био-частиц
+            bioParticles.rotation.y = t * 0.04;
+
+            // 6. Приближение камеры к выбранному органу после выхода из карточки
+            if (isWatching3D && selectedOrganId && organTargets[selectedOrganId]) {
+                const targetPos = organTargets[selectedOrganId].position;
+                controls.target.lerp(targetPos, 0.08);
+
+                if (cameraZoomTransition) {
+                    const dist = ORGANS_DATA[selectedOrganId].viewDistance || 4.8;
+                    const zSign = selectedOrganId === 'kidneys' ? -1 : 1; // Почки лучше видно сзади/сбоку!
+                    const desiredCamPos = new THREE.Vector3(
+                        targetPos.x + dist * 0.45,
+                        targetPos.y + 0.3,
+                        targetPos.z + dist * zSign
+                    );
+                    camera.position.lerp(desiredCamPos, 0.06);
+                    if (camera.position.distanceTo(desiredCamPos) < 0.25) {
+                        cameraZoomTransition = false;
+                    }
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
